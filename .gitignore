@@ -1,0 +1,9 @@
+node_modules/
+.env
+*.log
+.DS_Store
+state/.lock
+
+# Local machine config: may contain auth tokens and model overrides.
+# Never commit and never ship in an archive.
+.claude/settings.local.json

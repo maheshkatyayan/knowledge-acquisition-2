@@ -1,0 +1,26 @@
+{
+  "name": "amazon-ads-kb",
+  "version": "1.0.0",
+  "description": "Autonomous knowledge acquisition pipeline producing an OKF v0.1 bundle (Claude Code subagents + Node.js deterministic layer)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node scripts/run-tests.js",
+    "ingest": "node scripts/pipeline.js ingest",
+    "recheck": "node scripts/pipeline.js recheck",
+    "reindex": "node scripts/pipeline.js reindex",
+    "status": "node scripts/pipeline.js status",
+    "validate": "node scripts/validate-okf.js --bundle",
+    "discover": "node scripts/pipeline.js discover",
+    "verify:live": "node scripts/verify-live-run.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "gray-matter": "^4.0.3",
+    "node-fetch": "^3.3.2",
+    "turndown": "^7.2.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

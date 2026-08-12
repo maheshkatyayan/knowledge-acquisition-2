@@ -1,0 +1,40 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "node scripts/hook-validate-before-write.js" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "node scripts/hook-postwrite-validate.js" }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Read",
+      "Grep",
+      "Glob",
+      "Write",
+      "Edit",
+      "Bash(node scripts/*.js*)",
+      "Bash(npm run *)",
+      "Bash(npm test)"
+    ],
+    "deny": [
+      "Bash(rm *)",
+      "Read(./.env)",
+      "Read(./.claude/settings.local.json)",
+      "Edit(./knowledge/index.md)",
+      "Edit(./knowledge/log.md)",
+      "Edit(./state/**)"
+    ]
+  }
+}

@@ -1,0 +1,429 @@
+{
+  "runs": [
+    {
+      "timestamp": "2026-08-11T16:07:40.213Z",
+      "command": "publish",
+      "runner": "claude-code-session",
+      "sources_checked": 2,
+      "sources_skipped": [],
+      "sources_processed": [
+        "https://advertising.amazon.com/solutions/products/sponsored-products",
+        "https://raw.githubusercontent.com/amzn/amazon-advertising-api-php-sdk/master/README.md"
+      ],
+      "documents_changed": [
+        "ad-placements.md (published)",
+        "advertiser-eligibility.md (published)",
+        "amazon-ads-api.md (published)",
+        "amazon-ads-mcp-servers.md (published)",
+        "api-authentication.md (published)",
+        "budget-management.md (published)",
+        "campaign-creation.md (published)",
+        "campaign-reporting.md (published)",
+        "cpc-bidding.md (published)",
+        "keyword-targeting.md (published)",
+        "marketplace-availability.md (published)",
+        "new-seller-ad-credit.md (published)",
+        "product-eligibility.md (published)",
+        "sponsored-products-video.md (published)",
+        "sponsored-products.md (published)"
+      ],
+      "documents_in_bundle": 15,
+      "validation": "passed"
+    },
+    {
+      "timestamp": "2026-08-11T16:09:16.592Z",
+      "command": "recheck",
+      "runner": "claude",
+      "sources_checked": 5,
+      "sources_skipped": [
+        "https://raw.githubusercontent.com/cprice70/amazonads-mcp/main/README.md",
+        "https://raw.githubusercontent.com/MarketplaceAdPros/amazon-ads-mcp-server/main/README.md",
+        "https://pypi.org/pypi/amazon-ads-mcp/json",
+        "https://advertising.amazon.com/solutions/products/sponsored-products",
+        "https://raw.githubusercontent.com/amzn/amazon-advertising-api-php-sdk/master/README.md"
+      ],
+      "sources_processed": [],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_in_bundle": 15,
+      "validation": "passed",
+      "duration_ms": 2956
+    },
+    {
+      "timestamp": "2026-08-11T16:09:37.068Z",
+      "command": "ingest",
+      "runner": "claude",
+      "sources_checked": 1,
+      "sources_skipped": [],
+      "sources_processed": [
+        "https://raw.githubusercontent.com/amzn/amazon-advertising-api-php-sdk/master/README.md"
+      ],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_in_bundle": 15,
+      "validation": "passed",
+      "duration_ms": 358880
+    },
+    {
+      "timestamp": "2026-08-11T16:24:24.803Z",
+      "command": "publish",
+      "runner": "claude-code-session",
+      "sources_checked": 1,
+      "sources_skipped": [],
+      "sources_processed": [
+        "https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md"
+      ],
+      "documents_changed": [
+        "ad-placements.md (published)",
+        "advertiser-eligibility.md (published)",
+        "amazon-ads-api.md (published)",
+        "amazon-ads-mcp-servers.md (published)",
+        "api-authentication.md (published)",
+        "budget-management.md (published)",
+        "campaign-creation.md (published)",
+        "campaign-reporting.md (published)",
+        "cpc-bidding.md (published)",
+        "keyword-targeting.md (published)",
+        "marketplace-availability.md (published)",
+        "new-seller-ad-credit.md (published)",
+        "postman-collections.md (published)",
+        "product-eligibility.md (published)",
+        "sponsored-products-video.md (published)",
+        "sponsored-products.md (published)"
+      ],
+      "documents_in_bundle": 16,
+      "validation": "passed"
+    },
+    {
+      "timestamp": "2026-08-11T16:24:30.430Z",
+      "command": "ingest",
+      "runner": "claude",
+      "sources_checked": 1,
+      "sources_skipped": [],
+      "sources_processed": [
+        "https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md"
+      ],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "documents_changed": [
+        "amazon-ads-api.md (updated)",
+        "api-authentication.md (updated)",
+        "postman-collections.md (created)"
+      ],
+      "documents_in_bundle": 16,
+      "validation": "passed",
+      "duration_ms": 382118
+    },
+    {
+      "timestamp": "2026-08-11T16:30:09.602Z",
+      "command": "recheck",
+      "runner": "claude",
+      "sources_checked": 6,
+      "sources_skipped": [
+        "https://raw.githubusercontent.com/cprice70/amazonads-mcp/main/README.md",
+        "https://raw.githubusercontent.com/MarketplaceAdPros/amazon-ads-mcp-server/main/README.md",
+        "https://pypi.org/pypi/amazon-ads-mcp/json",
+        "https://advertising.amazon.com/solutions/products/sponsored-products",
+        "https://raw.githubusercontent.com/amzn/amazon-advertising-api-php-sdk/master/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md"
+      ],
+      "sources_processed": [],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_in_bundle": 16,
+      "validation": "passed",
+      "duration_ms": 2999
+    },
+    {
+      "timestamp": "2026-08-11T16:35:35.183Z",
+      "command": "recheck",
+      "runner": "manual",
+      "sources_checked": 6,
+      "sources_skipped": [
+        "https://raw.githubusercontent.com/cprice70/amazonads-mcp/main/README.md",
+        "https://raw.githubusercontent.com/MarketplaceAdPros/amazon-ads-mcp-server/main/README.md",
+        "https://pypi.org/pypi/amazon-ads-mcp/json",
+        "https://advertising.amazon.com/solutions/products/sponsored-products",
+        "https://raw.githubusercontent.com/amzn/amazon-advertising-api-php-sdk/master/README.md"
+      ],
+      "sources_processed": [],
+      "sources_awaiting_agent": [
+        "https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md"
+      ],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_in_bundle": 16,
+      "validation": "passed",
+      "duration_ms": 3040
+    },
+    {
+      "timestamp": "2026-08-11T16:36:34.601Z",
+      "command": "recheck",
+      "runner": "claude",
+      "sources_checked": 6,
+      "sources_skipped": [
+        "https://raw.githubusercontent.com/cprice70/amazonads-mcp/main/README.md",
+        "https://raw.githubusercontent.com/MarketplaceAdPros/amazon-ads-mcp-server/main/README.md",
+        "https://pypi.org/pypi/amazon-ads-mcp/json",
+        "https://advertising.amazon.com/solutions/products/sponsored-products",
+        "https://raw.githubusercontent.com/amzn/amazon-advertising-api-php-sdk/master/README.md"
+      ],
+      "sources_processed": [
+        "https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md"
+      ],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_in_bundle": 16,
+      "validation": "passed",
+      "duration_ms": 45783
+    },
+    {
+      "timestamp": "2026-08-11T16:38:16.914Z",
+      "command": "recheck",
+      "runner": "claude",
+      "sources_checked": 6,
+      "sources_skipped": [
+        "https://raw.githubusercontent.com/cprice70/amazonads-mcp/main/README.md",
+        "https://raw.githubusercontent.com/MarketplaceAdPros/amazon-ads-mcp-server/main/README.md",
+        "https://pypi.org/pypi/amazon-ads-mcp/json",
+        "https://advertising.amazon.com/solutions/products/sponsored-products",
+        "https://raw.githubusercontent.com/amzn/amazon-advertising-api-php-sdk/master/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md"
+      ],
+      "sources_processed": [],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_in_bundle": 16,
+      "validation": "passed",
+      "duration_ms": 1675
+    },
+    {
+      "timestamp": "2026-08-12T07:41:29.016Z",
+      "command": "recheck",
+      "runner": "claude",
+      "sources_checked": 6,
+      "sources_skipped": [
+        "https://raw.githubusercontent.com/cprice70/amazonads-mcp/main/README.md",
+        "https://raw.githubusercontent.com/MarketplaceAdPros/amazon-ads-mcp-server/main/README.md",
+        "https://pypi.org/pypi/amazon-ads-mcp/json",
+        "https://advertising.amazon.com/solutions/products/sponsored-products",
+        "https://raw.githubusercontent.com/amzn/amazon-advertising-api-php-sdk/master/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md"
+      ],
+      "sources_processed": [],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_in_bundle": 16,
+      "validation": "passed",
+      "duration_ms": 4762
+    },
+    {
+      "timestamp": "2026-08-12T07:44:32.649Z",
+      "command": "ingest",
+      "runner": "manual",
+      "sources_checked": 1,
+      "sources_skipped": [],
+      "sources_processed": [],
+      "sources_awaiting_agent": [
+        "https://helium10.com/blog/amazon-ppc-academy"
+      ],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_in_bundle": 16,
+      "validation": "passed",
+      "duration_ms": 3781
+    },
+    {
+      "timestamp": "2026-08-12T07:48:29.539Z",
+      "command": "ingest",
+      "runner": "manual",
+      "sources_checked": 3,
+      "sources_skipped": [],
+      "sources_processed": [],
+      "sources_awaiting_agent": [
+        "https://raw.githubusercontent.com/amzn/ads-events-api-gtm-tag/main/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-capi-gtm-auth/main/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-capi-gtm-timestamp/main/README.md"
+      ],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_in_bundle": 16,
+      "validation": "passed",
+      "duration_ms": 1425
+    },
+    {
+      "timestamp": "2026-08-12T07:54:00.934Z",
+      "command": "publish",
+      "runner": "claude-code-session",
+      "sources_checked": 3,
+      "sources_skipped": [],
+      "sources_processed": [
+        "https://raw.githubusercontent.com/amzn/ads-events-api-gtm-tag/main/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-capi-gtm-auth/main/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-capi-gtm-timestamp/main/README.md"
+      ],
+      "documents_changed": [
+        "ad-placements.md (published)",
+        "advertiser-eligibility.md (published)",
+        "amazon-ads-api.md (published)",
+        "amazon-ads-events-api.md (published)",
+        "amazon-ads-mcp-servers.md (published)",
+        "api-authentication.md (published)",
+        "budget-management.md (published)",
+        "campaign-creation.md (published)",
+        "campaign-reporting.md (published)",
+        "cpc-bidding.md (published)",
+        "keyword-targeting.md (published)",
+        "marketplace-availability.md (published)",
+        "new-seller-ad-credit.md (published)",
+        "postman-collections.md (published)",
+        "product-eligibility.md (published)",
+        "sponsored-products-video.md (published)",
+        "sponsored-products.md (published)"
+      ],
+      "documents_in_bundle": 17,
+      "validation": "passed"
+    },
+    {
+      "timestamp": "2026-08-12T07:54:28.166Z",
+      "command": "publish",
+      "runner": "claude-code-session",
+      "sources_checked": 1,
+      "sources_skipped": [],
+      "sources_processed": [
+        "https://helium10.com/blog/amazon-ppc-academy"
+      ],
+      "documents_changed": [
+        "ad-placements.md (published)",
+        "advertiser-eligibility.md (published)",
+        "amazon-ads-api.md (published)",
+        "amazon-ads-events-api.md (published)",
+        "amazon-ads-mcp-servers.md (published)",
+        "api-authentication.md (published)",
+        "budget-management.md (published)",
+        "campaign-creation.md (published)",
+        "campaign-reporting.md (published)",
+        "cpc-bidding.md (published)",
+        "keyword-targeting.md (published)",
+        "marketplace-availability.md (published)",
+        "new-seller-ad-credit.md (published)",
+        "postman-collections.md (published)",
+        "product-eligibility.md (published)",
+        "sponsored-products-video.md (published)",
+        "sponsored-products.md (published)"
+      ],
+      "documents_in_bundle": 17,
+      "validation": "passed"
+    },
+    {
+      "timestamp": "2026-08-12T07:55:06.741Z",
+      "command": "recheck",
+      "runner": "claude",
+      "sources_checked": 10,
+      "sources_skipped": [
+        "https://raw.githubusercontent.com/cprice70/amazonads-mcp/main/README.md",
+        "https://raw.githubusercontent.com/MarketplaceAdPros/amazon-ads-mcp-server/main/README.md",
+        "https://pypi.org/pypi/amazon-ads-mcp/json",
+        "https://advertising.amazon.com/solutions/products/sponsored-products",
+        "https://raw.githubusercontent.com/amzn/amazon-advertising-api-php-sdk/master/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md",
+        "https://helium10.com/blog/amazon-ppc-academy",
+        "https://raw.githubusercontent.com/amzn/ads-events-api-gtm-tag/main/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-capi-gtm-auth/main/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-capi-gtm-timestamp/main/README.md"
+      ],
+      "sources_processed": [],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_in_bundle": 17,
+      "validation": "passed",
+      "duration_ms": 11691
+    },
+    {
+      "timestamp": "2026-08-12T09:48:52.921Z",
+      "command": "recheck",
+      "runner": "claude",
+      "sources_checked": 10,
+      "sources_skipped": [
+        "https://raw.githubusercontent.com/cprice70/amazonads-mcp/main/README.md",
+        "https://raw.githubusercontent.com/MarketplaceAdPros/amazon-ads-mcp-server/main/README.md",
+        "https://pypi.org/pypi/amazon-ads-mcp/json",
+        "https://advertising.amazon.com/solutions/products/sponsored-products",
+        "https://raw.githubusercontent.com/amzn/amazon-advertising-api-php-sdk/master/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md",
+        "https://helium10.com/blog/amazon-ppc-academy",
+        "https://raw.githubusercontent.com/amzn/ads-events-api-gtm-tag/main/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-capi-gtm-auth/main/README.md",
+        "https://raw.githubusercontent.com/amzn/ads-capi-gtm-timestamp/main/README.md"
+      ],
+      "sources_processed": [],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_by_source": {},
+      "documents_in_bundle": 17,
+      "validation": "passed",
+      "duration_ms": 12704
+    },
+    {
+      "timestamp": "2026-08-12T10:16:03.879Z",
+      "command": "ingest",
+      "runner": "claude",
+      "sources_checked": 1,
+      "sources_skipped": [],
+      "sources_processed": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/API/Welcome.html"
+      ],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_by_source": {
+        "https://docs.aws.amazon.com/AmazonS3/latest/API/Welcome.html": []
+      },
+      "documents_in_bundle": 17,
+      "validation": "passed",
+      "duration_ms": 349605
+    },
+    {
+      "timestamp": "2026-08-12T10:23:44.666Z",
+      "command": "ingest",
+      "runner": "claude",
+      "sources_checked": 1,
+      "sources_skipped": [
+        "https://raw.githubusercontent.com/amzn/ads-events-api-gtm-tag/main/README.md"
+      ],
+      "sources_processed": [],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_by_source": {},
+      "documents_in_bundle": 17,
+      "validation": "passed",
+      "duration_ms": 882
+    },
+    {
+      "timestamp": "2026-08-12T10:24:35.650Z",
+      "command": "ingest",
+      "runner": "claude",
+      "sources_checked": 1,
+      "sources_skipped": [
+        "https://raw.githubusercontent.com/amzn/ads-events-api-gtm-tag/main/README.md"
+      ],
+      "sources_processed": [],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "documents_changed": [],
+      "documents_by_source": {},
+      "documents_in_bundle": 17,
+      "validation": "passed",
+      "duration_ms": 1330
+    }
+  ]
+}
