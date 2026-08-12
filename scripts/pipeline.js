@@ -37,6 +37,7 @@ import { validateOkfDocument } from "./validate-okf.js";
 import { regenerateIndex, appendLogEntry } from "./generate-index.js";
 import { parseScoutOutput } from "./discovery-utils.js";
 import { parsePublishDocuments } from "./publish-utils.js";
+import { validateSourceRelevance } from "./validate-source-relevance.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -182,6 +183,14 @@ async function processOne(rawUrl, { type, runner }) {
     return { url, outcome: "skipped" };
   }
 
+  // Check source relevance for Amazon Ads
+  const relevanceCheck = validateSourceRelevance(fetched.content, url);
+  if (!relevanceCheck.isRelevant) {
+    log(`      SKIP: source relevance check failed - ${relevanceCheck.reason} (confidence: ${relevanceCheck.confidence})`);
+    return { url, outcome: "irrelevant", reason: relevanceCheck.reason };
+  }
+  log(`      ✓ Source relevance confirmed: ${relevanceCheck.reason} (confidence: ${relevanceCheck.confidence})`);
+
   log(fetched.isUpdate ? "      CHANGED: content differs from stored hash" : "      NEW: first time seen");
 
   await upsertSourceRecord(url, { status: STATUS.AWAITING_AGENT });
@@ -240,13 +249,14 @@ async function runTargets(targets, { command, runner, started, discovery = null 
     indexed = await regenerateIndex();
     await appendLogEntry({ command, ...(discovery ? { discovery } : {}), documentsChanged, results });
   }
-  const entry = await appendRunLog({ command, runner, ...(discovery ? { discovery } : {}), sources_checked:targets.length, sources_skipped:results.filter(r=>r.outcome==="skipped").map(r=>r.url), sources_processed:processed.map(r=>r.url), sources_awaiting_agent:results.filter(r=>r.outcome==="awaiting-agent").map(r=>r.url), sources_failed:results.filter(r=>r.outcome==="fetch-failed").map(r=>r.url), documents_changed:documentsChanged, documents_by_source:Object.fromEntries(processed.map(r=>[r.url,r.documentsChanged||[]])), documents_in_bundle:Object.keys(after).length, validation:"passed", duration_ms:Date.now()-started });
+  const entry = await appendRunLog({ command, runner, ...(discovery ? { discovery } : {}), sources_checked:targets.length, sources_skipped:results.filter(r=>r.outcome==="skipped").map(r=>r.url), sources_processed:processed.map(r=>r.url), sources_awaiting_agent:results.filter(r=>r.outcome==="awaiting-agent").map(r=>r.url), sources_failed:results.filter(r=>r.outcome==="fetch-failed").map(r=>r.url), sources_irrelevant:results.filter(r=>r.outcome==="irrelevant").map(r=>r.url), documents_changed:documentsChanged, documents_by_source:Object.fromEntries(processed.map(r=>[r.url,r.documentsChanged||[]])), documents_in_bundle:Object.keys(after).length, validation:"passed", duration_ms:Date.now()-started });
   log("\nSummary");
   log(`  checked           ${targets.length}`);
   log(`  skipped unchanged ${entry.sources_skipped.length}`);
   log(`  processed         ${entry.sources_processed.length}`);
   log(`  awaiting agent    ${entry.sources_awaiting_agent.length}`);
   log(`  fetch failed      ${entry.sources_failed.length}`);
+  log(`  irrelevant        ${entry.sources_irrelevant?.length || 0}`);
   log(`  documents changed ${documentsChanged.length}${documentsChanged.length ? " -> " + documentsChanged.join(", ") : ""}`);
   log(`  bundle validation passed (${Object.keys(after).length} documents)`);
   if (indexed) log(`  index.md regenerated from ${indexed} documents`);

@@ -12,7 +12,8 @@
     "status": "node scripts/pipeline.js status",
     "validate": "node scripts/validate-okf.js --bundle",
     "discover": "node scripts/pipeline.js discover",
-    "verify:live": "node scripts/verify-live-run.js"
+    "verify:live": "node scripts/verify-live-run.js",
+    "health": "node scripts/pipeline-health.js"
   },
   "dependencies": {
     "cheerio": "^1.0.0",

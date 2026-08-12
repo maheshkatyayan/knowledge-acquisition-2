@@ -424,6 +424,24 @@
       "documents_in_bundle": 17,
       "validation": "passed",
       "duration_ms": 1330
+    },
+    {
+      "timestamp": "2026-08-12T11:52:07.960Z",
+      "command": "ingest",
+      "runner": "claude",
+      "sources_checked": 1,
+      "sources_skipped": [
+        "https://advertising.amazon.com/solutions/products/sponsored-products"
+      ],
+      "sources_processed": [],
+      "sources_awaiting_agent": [],
+      "sources_failed": [],
+      "sources_irrelevant": [],
+      "documents_changed": [],
+      "documents_by_source": {},
+      "documents_in_bundle": 17,
+      "validation": "passed",
+      "duration_ms": 2482
     }
   ]
 }

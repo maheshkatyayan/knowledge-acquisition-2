@@ -241,24 +241,6 @@
         "sponsored-products-video.md",
         "sponsored-products.md"
       ]
-    },
-    "https://docs.aws.amazon.com/s3?icmpid=docs_homepage_featuredsvcs": {
-      "content_hash": "42917b5c2eee26d3c56d5239884309c31a6b90612819e7e736f9b97333555eef",
-      "last_fetched": "2026-08-12T10:13:14.651Z",
-      "status": "awaiting-agent",
-      "cache_file": "knowledge\\raw-cache\\docs.aws.amazon.com-s3-icmpid-docs-homepage-featuredsvcs.md",
-      "type": "official-docs",
-      "url": "https://docs.aws.amazon.com/s3?icmpid=docs_homepage_featuredsvcs"
-    },
-    "https://docs.aws.amazon.com/AmazonS3/latest/API/Welcome.html": {
-      "content_hash": "5c850809f46ca5f80615910873d56c8ecb13d4e143251c7a7ba7eb94bffef554",
-      "last_fetched": "2026-08-12T10:10:15.503Z",
-      "status": "published",
-      "cache_file": "knowledge\\raw-cache\\docs.aws.amazon.com-AmazonS3-latest-API-Welcome-html.md",
-      "type": "official-docs",
-      "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/Welcome.html",
-      "last_published": "2026-08-12T10:16:03.872Z",
-      "contributed_documents": []
     }
   }
 }
