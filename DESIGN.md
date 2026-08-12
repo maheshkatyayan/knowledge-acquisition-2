@@ -2,232 +2,311 @@
 
 ## 1. Problem framing
 
-The brief asks for a system that continuously acquires and maintains knowledge,
-not a scraper that runs once. Two properties make that hard, and every decision
-below follows from them.
+The goal of this project is not to build a scraper that runs once and stops. The system needs to continuously collect, update, and maintain a knowledge base.
 
-**Knowing what is genuinely new.** A second source describing Sponsored Products
-mostly restates the first. Detecting that is not string matching; it is a
-judgment about whether two differently worded sentences assert the same claim.
+There are two parts of the problem that turned out to be particularly difficult.
 
-**Making a re-run a no-op.** Not "roughly the same output", but nothing written.
-That has to be provable by inspection, which means the decision to skip has to be
-made by code from a stored hash, not by a model recalling that it saw the page.
+**Knowing what is actually new.**
+
+Two sources can talk about Sponsored Products using completely different wording while making the same claim. Detecting that is not something simple string matching can solve. It requires some judgment about whether two statements are really talking about the same thing.
+
+**Making a re-run a true no-op.**
+
+When nothing has changed, the pipeline should not just produce "roughly the same output." It should write nothing. That needs to be something we can verify from the code rather than relying on a model remembering that it already processed a page.
 
 ## 2. The deterministic and fuzzy line
 
-The rule I used: **if getting it wrong is a bug, it is code; if getting it wrong
-is a judgment call, it is Claude.**
+The rule I followed throughout the project was:
 
-Whether a URL's content changed is not a judgment call. It is a pure function of
-the bytes, it is testable, and making it deterministic is what turns "safe to
-re-run" from a promise into something a reviewer can check with `md5sum`.
-Whether "SP" and "Sponsored Products" are the same concept, or whether a
-third-party repository's claim should yield to an official page, has no clean
-algorithmic answer.
+**If getting it wrong would be a bug, put it in code. If it requires judgment, let Claude handle it.**
 
-Applying the rule moved four things into code that were judgment calls in my
-first pass, and each one was hiding a bug:
+For example, deciding whether the content at a URL has changed is not a judgment call. We can compare the actual content, hash it, and test the result. Making this deterministic is what makes the safe re-run guarantee something a reviewer can actually verify with a command such as `md5sum`.
 
-- **Source identity.** I was keying state on the raw URL. `/en-us/x` and `/x`
-  produced two records with the same hash, so the bundle was double-counting one
-  page as two sources. Canonicalisation is now the first thing the pipeline does.
-- **The index and the log.** Both were written by the model and both carried a
-  header claiming they were generated. They are now derived from frontmatter by
-  `generate-index.js`, and the run log is appended by the orchestrator. A record
-  of what happened is worth nothing if the thing being recorded also wrote it.
-- **The publish gate.** Sources used to be marked published as a side effect of
-  fetching. Now the whole bundle is validated first, and if any document fails,
-  nothing is marked. Failing closed matters more than failing loudly here,
-  because a half-published bundle looks finished on the next run.
-- **The "unchanged" decision.** It now depends on status as well as hash. A run
-  that died after fetching used to leave a source that would be skipped forever.
+On the other hand, deciding whether "SP" and "Sponsored Products" refer to the same concept is different. Similarly, deciding whether a claim from a third-party repository should take precedence over an official Amazon page does not have a simple algorithmic answer.
+
+Applying this rule moved several responsibilities from Claude into code. Doing that also exposed a few bugs in my original implementation.
+
+* **Source identity:** Initially, I used the raw URL as the source key. That meant `/en-us/x` and `/x` could become two separate records even though they pointed to the same content and had the same hash. The bundle would then count one page twice. URL canonicalisation is now done before anything else in the pipeline.
+
+* **The index and run log:** Originally, the model generated both of these files and even added headers saying they were generated automatically. That is not very useful if the same model is responsible for recording what it did. They are now generated from frontmatter by `generate-index.js`, while the orchestrator handles the run log.
+
+* **The publish gate:** Previously, a source could be marked as published simply because it had been fetched. Now the complete bundle is validated first. If even one document fails validation, nothing is marked as published. This is important because a partially published bundle can look complete on the next run.
+
+* **The unchanged decision:** The decision is now based on both the source status and its hash. Previously, if a run stopped after fetching a source, that source could end up being treated as unchanged forever.
 
 ## 3. Where code and Claude meet
 
-Two hooks, and they exist for different reasons.
+There are two hooks, and they solve different problems.
 
-`PreToolUse` catches a malformed document before it lands. The subtlety is the
-output contract: current Claude Code reads `hookSpecificOutput.permissionDecision`
-from stdout, and on a bare exit code 2 it reads **stderr**. My first version wrote
-the reason to stdout and exited 2, which meant the agent could be blocked without
-being told why, and `publisher.md` step 6 tells it to read the error and retry.
-An enforcement mechanism the agent cannot learn from is a wall, not a guardrail.
+`PreToolUse` checks a document before it is written. One important detail here was understanding how Claude Code handles hook output.
 
-`PostToolUse` exists because `PreToolUse` structurally cannot validate an `Edit`.
-An edit passes a fragment, so there is nothing to check until the write lands.
-The post-write hook re-reads the finished file and reverts it if invalid. My first
-version documented this gap as a known limitation, which was honest but left a
-real hole: any document could be made invalid through `Edit` and stay that way.
+The current Claude Code behavior reads `hookSpecificOutput.permissionDecision` from stdout. When a hook exits with code 2, the error message is read from stderr.
 
-## 4. Safe-rerun, concretely
+My first implementation printed the error to stdout and exited with code 2. The agent could therefore be blocked without actually seeing why it was blocked. That was a problem because `publisher.md` tells the agent to read the error and retry.
 
-The guarantee is: over unchanged sources, the working tree is byte-identical
-afterwards apart from `state/run-log.json`.
+A validation mechanism that blocks the agent but does not explain the reason is basically a wall rather than a guardrail.
 
-Four mechanisms hold it up. Canonical URLs mean one page is one record.
-Whitespace-normalized hashing means re-rendering is not a change. The unchanged
-path performs no writes at all, not even a `last_fetched` bump. And a fetch
-failure against a published source updates nothing, because failing to reach a
-page is not evidence that it changed.
+`PostToolUse` handles a different problem. `PreToolUse` cannot fully validate an `Edit` because an edit only provides a fragment of the final document. There is no complete document to validate yet.
 
-`RUN.md` shows this as `md5sum` before and after a `recheck`, plus a `git status`
-with only the append-only log modified. It also shows the opposite case: with a
-stored hash altered to simulate an upstream edit, that one source reports CHANGED
-and re-enters the stages while the other three still skip.
+The post-write hook therefore reads the finished file after the edit and reverts it if the resulting document is invalid.
 
-## 5. OKF conformance, and what is ours
+My first version treated this as a known limitation. That was technically honest, but it still left a real hole in the system: an invalid document could be introduced through an `Edit` and remain there.
 
-OKF v0.1 section 9 defines conformance with one frontmatter rule: a non-empty
-`type`. Everything else the spec calls recommended, and consumers are required to
-tolerate missing optional fields and broken links. `index.md` and `log.md` are
-reserved filenames with defined formats.
+## 4. Safe re-run, concretely
 
-My first pass invented a schema, called it OKF, and shipped a validator that
-enforced the invention. No document had a `type`, the reserved files were named
-`_index.md` and `_log.md`, and `okf_version` was repeated in every concept
-instead of sitting in the root index where section 11 puts it.
+The guarantee I wanted was simple:
 
-The validator now has two layers and says which is which. Layer 1 is the spec.
-Layer 2 is this project's provenance extension: `sources`, `confidence`, source
-keys, citation tags. The spec explicitly permits producer-defined keys, so the
-extension is legitimate, but calling it OKF without that distinction was not.
+> If the sources have not changed, the working tree should be byte-for-byte identical after a re-run, except for the append-only `state/run-log.json`.
+
+Four things make that possible.
+
+First, canonical URLs ensure that the same page is represented by only one source record.
+
+Second, the content is whitespace-normalized before hashing, so harmless formatting or rendering differences do not appear as content changes.
+
+Third, the unchanged path performs no writes. It does not even update something like `last_fetched`.
+
+Finally, if fetching a published source fails, the pipeline does not update its state. A failed request is not proof that the source itself changed.
+
+`RUN.md` demonstrates this using `md5sum` before and after a `recheck`. It also shows `git status`, where the only expected modification is the append-only run log.
+
+The opposite case is tested as well. The stored hash is manually changed to simulate an upstream modification. That causes the affected source to report `CHANGED` and go through the processing stages again, while the other three sources continue to be skipped.
+
+## 5. OKF conformance, and what belongs to this project
+
+OKF v0.1 section 9 defines conformance using one required frontmatter field: a non-empty `type`.
+
+The other fields described by the specification are optional, and consumers are expected to tolerate missing optional fields and broken links. `index.md` and `log.md` are also reserved filenames with defined formats.
+
+My first implementation got this wrong. I created my own schema and called it OKF. The validator then enforced that custom schema.
+
+There were several problems with that approach:
+
+* Documents did not contain the required `type`.
+* The reserved files were named `_index.md` and `_log.md`.
+* `okf_version` was repeated inside every concept instead of being stored in the root index, as described in section 11.
+
+The validator now clearly separates the two layers.
+
+**Layer 1 is actual OKF conformance.**
+
+**Layer 2 contains project-specific provenance fields**, such as `sources`, `confidence`, source keys, and citation tags.
+
+The OKF specification allows producers to define their own additional keys, so this extension is valid. The mistake was presenting those project-specific fields as if they were part of the OKF specification itself.
 
 ## 6. What I would improve
 
-- **Embedding pre-filter for same-concept matching.** The Validator reads
-  `index.md` and applies judgment. At a few hundred concepts that will not hold.
-  The fix is a cheap similarity pre-filter in code that narrows candidates before
-  Claude decides, keeping the judgment and lowering its cost.
-- **Fact-level change detection.** Change detection remains per source for identity and
-  state, but updates now produce a small changed-line window. The agent receives
-  that delta first, with the cached full source available only for local context.
-  This avoids re-reading the whole unchanged page as the primary extraction input.
-  A fact-level diff would make review dramatically faster.
-- **Confidence decay.** A `last_checked` date from six months ago should visibly
-  downgrade a fact rather than sitting at `high` forever.
-- **JS-rendered pages.** `fetch-source.js` handles HTML, JSON, and markdown. Pages
-  that need a browser have to be routed through the Playwright MCP by hand.
-- **More sources, especially official ones.** Done, partially: the bundle now
-  draws on ten sources across four types, three of them Amazon's own (the
-  product page and three repositories under the `amzn` GitHub org). That
-  disproved my own assumption above. I expected an official source to settle
-  the S2/S3 disagreement in `api-authentication.md`; instead, the official
-  sources corroborated S2's direct-OAuth model without contradicting S3, and
-  the automated Merger correctly left the disagreement recorded rather than
-  forcing a resolution the evidence didn't support — S2 and S3 document two
-  different integration models, not one contested fact. The general case this
-  points to: official-beats-unofficial only fires when a genuine same-fact
-  conflict exists, and a merge step that respects that distinction is doing
-  its job even when it changes nothing. A second live session (RUN.md §8)
-  added a fourth source type, `blog`, and it surfaced the opposite failure
-  mode from a same-fact conflict: a page with no checkable facts at all. The
-  Extractor discarding it outright, rather than padding a document with
-  paraphrased marketing copy, is the same discipline paying off from the other
-  direction.
+There are still several areas I would improve if I continued working on the project.
 
-## 7. What broke on a real automated run, and what that meant
+* **Embedding pre-filter for same-concept matching:** The Validator currently reads `index.md` and uses Claude to make the judgment. That approach will become expensive once there are a few hundred concepts. A better approach would be to add a cheap similarity filter in code first. That would narrow down the possible matches and let Claude make the final decision only on the smaller set of candidates.
 
-Everything above was written and checked with the four fuzzy stages run by
-hand inside a Claude Code session, then closed out with `pipeline.js publish`
-— the documented fallback for when the CLI runner isn't available. Getting
-`pipeline.js ingest` to actually spawn the four stages itself, unattended,
-surfaced five bugs that hand-running never would have:
+* **Fact-level change detection:** Source identity and state still work at the source level, but when a source changes, the pipeline now produces a small changed-line window. The agent receives that delta first and can use the cached full source for additional context. This avoids making the entire unchanged page the main extraction input. A proper fact-level diff would make review even faster.
 
-1. **`spawnSync("claude", ...)` needs `shell: true` on Windows.** Without it,
-   Node can't resolve the npm-installed `claude.cmd` shim even though the same
-   command works in an interactive shell, so the orchestrator silently fell
-   back to `--runner=manual` — the exact "no code runs the five stages as one
-   pipeline" failure mode, except the code to do it was already there and just
-   couldn't find the binary.
-2. **`--agents extractor` is not `--agent extractor`.** `--agents` takes a
-   JSON object defining new inline agents; a bare string isn't valid JSON, and
-   the CLI's handling of that malformed input somehow triggered a runaway
-   chain of re-spawned `claude`/`node` processes over 30 deep, which then hit
-   `state/sources.json` and `knowledge/log.md` with concurrent, unordered
-   writes. First run at these fixes; caught by the process tree, not by any
-   test. Fixed by using the singular, correctly-typed flag, and by verifying
-   with `--agent extractor` + "list your tools" that the CLI actually
-   restricts a spawned session to the tools its `.md` file declares — it does,
-   which is what makes "four of five subagents hold no write tool" a real
-   guarantee for this runner and not just a comment in a frontmatter block
-   nobody enforces.
-3. **A one-shot `-p` session sometimes defaults to asking a clarifying
-   question instead of doing the work**, and because each stage's output
-   becomes the next stage's input, that non-answer cascades through Extract,
-   Validate and Merge. Making the prompt explicit ("no human is present to
-   answer, do not ask") reduced this but did not eliminate it — on one run
-   every stage still asked, on another the Publisher alone recognised the
-   input was unusable, went and read the real cached source itself, and did
-   the full job correctly anyway. This is not fully solved. What holds the
-   line is the layer below it: `pipeline.js` diffs the actual concept files
-   before and after the stage sequence, not the stages' self-reported status,
-   so a session that answers with a menu instead of acting produces a
-   truthful "0 documents changed" rather than a false claim of success. A
-   confused run degrades to a safe no-op; it does not corrupt the bundle or
-   silently mark a source published without real work behind it. The honest
-   status here is: the orchestration and the fail-safe are solid, the
-   per-stage reliability of a single headless call is not yet, and the
-   `state/stage-transcripts/` this run produces is what makes that visible
-   instead of hidden behind a green exit code.
-4. **The Windows `import.meta.url === \`file://${process.argv[1]}\`` guard
-   never matches.** `file://` plus a Windows path (`C:\...`) is not a valid
-   URL, so `node scripts/validate-okf.js --bundle` — the exact command this
-   README tells a reviewer to run — silently validated zero files and exited
-   0. `npm test` never caught it because every test imports
-   `validateOkfDocument` as a function; none of them spawned the script the
-   way a reviewer actually would. Fixed with `pathToFileURL`, and a new test
-   spawns the CLI for real so this can't regress silently again.
-5. **The Publisher's `Write` grant isn't scoped to `knowledge/concepts/`.**
-   Nothing stopped it from writing `state/run-log.json` or `knowledge/log.md`
-   directly when it reasoned, correctly, that those files needed updating but
-   incorrectly, that it should be the one to update them — CLAUDE.md's
-   "if the agent stages ran inside a Claude Code session, close the loop
-   with `pipeline.js publish`" guidance doesn't apply when the orchestrator
-   is the one that spawned it, but the Publisher has no way to know that from
-   inside a single `-p` call. Fixed with `Edit(./state/**)` and
-   `Edit(./knowledge/{index,log}.md)` deny rules in `.claude/settings.json` —
-   Claude Code treats `Edit(path)` as covering both the Edit and Write tools
-   for that path, confirmed by testing the exact write it had just made.
+* **Confidence decay:** A fact that has not been checked for six months should probably not continue to appear as `high` confidence indefinitely. The confidence system should take the age of the information into account.
 
-None of these were visible from reading the code or the prompts. They were
-only visible from running the thing and treating a clean exit code as a claim
-to verify, not a result to trust — the same lesson section 8 draws from the
-hand-authored stages, applied one level up, to the orchestrator that was
-supposed to remove the hand from the loop entirely.
+* **JavaScript-rendered pages:** `fetch-source.js` currently handles HTML, JSON, and Markdown. Pages that require browser rendering still need to be handled manually through the Playwright MCP.
 
-## 8. How I used Claude Code
+* **More sources, especially official sources:** This has already improved somewhat. The bundle now uses ten sources across four source types, including Amazon's own product page and three repositories under the `amzn` GitHub organization.
 
-I split the work the way the brief splits the problem: architecture, then the
-deterministic scripts, then the subagent and skill prompts, then the hooks and an
-end-to-end run. Each piece was checked before the next was started.
+Interestingly, this also disproved one of my earlier assumptions.
 
-The checking mattered more than the generating. Three examples. The `scout`
-subagent closed its frontmatter with a row of dashes instead of `---`, so YAML
-never parsed and the agent silently did not load; the symptom was that Discover
-was never exercised and the cause was invisible until I parsed all five agent
-files with `gray-matter` in a loop. The run log looked like pipeline output and
-was actually prose, which I found by grepping for calls to `appendRunLog` and
-getting only the definition. And two files in `knowledge/concepts/` were test
-stubs with a fact reading "Test fact"; they passed the validator because the
-validator accepted any string as a source label.
+I expected an official source to settle the disagreement between S2 and S3 in `api-authentication.md`. Instead, the official sources supported S2's direct-OAuth model without actually contradicting S3.
 
-The general lesson: the failures were not in the code Claude Code wrote, which was
-mostly fine. They were in the seams, where a document claimed something the code
-did not do. Those only surface if you check the claim against the artifact rather
-than reading the document and believing it.
+The automated Merger therefore correctly kept the disagreement instead of forcing a decision that the evidence did not support. S2 and S3 are describing two different integration models rather than disagreeing about the same fact.
 
+That led to a more useful rule:
 
-## Final provenance hardening
+**An official source should only override an unofficial source when there is a genuine conflict about the same fact.**
 
-The interactive/manual close-out path is deliberately narrower than the automated path.
-`pipeline.js publish` now accepts exactly one source URL plus an explicit `--documents=` list
-and refuses missing or path-traversing document names. This prevents a human-operated
-close-out from marking every concept in the bundle as contributed by one source.
-A reviewer-facing `verify:live` command also fails closed unless the checked-in run log
-contains a real `runner=claude` Discover run with Scout candidates and processed sources;
-it never manufactures evidence.
+The second live session in `RUN.md` also introduced a fourth source type, `blog`, and exposed a different failure case. One page contained no checkable facts at all. Instead of filling the knowledge base with paraphrased marketing text, the Extractor discarded it.
 
-## Final hardening
+That is the same principle working in the opposite direction: don't invent useful-looking information when the source does not actually provide checkable facts.
 
-The orchestrator now exposes Discover as a first-class command. Scout output is parsed deterministically and only typed URLs in the strict shortlist format are admitted to ingestion. A process-level pipeline mutex prevents two full mutating runs from racing concept writes, while the state store retains its JSON read-modify-write lock. Each source captures its own concept snapshot before and after processing, so `contributed_documents` records the documents changed by that source rather than a global run diff.
+## 7. What broke during a real automated run
+
+Most of the system was originally tested by manually running the four fuzzy stages inside a Claude Code session and then finishing with `pipeline.js publish`. That was the documented fallback when the CLI runner was not available.
+
+The real test came when I tried to make `pipeline.js ingest` run all four stages automatically.
+
+That uncovered five bugs that were not visible during manual testing.
+
+### 1. `spawnSync("claude", ...)` needs `shell: true` on Windows
+
+Without `shell: true`, Node could not resolve the npm-installed `claude.cmd` shim.
+
+This was confusing because the exact same command worked from an interactive shell.
+
+As a result, the orchestrator silently fell back to `--runner=manual`. This meant the code for running the complete pipeline existed, but the orchestrator could not actually find the Claude executable.
+
+The fix was to enable `shell: true` on Windows.
+
+### 2. `--agents extractor` is not the same as `--agent extractor`
+
+This was another CLI issue.
+
+`--agents` expects a JSON object describing new inline agents. Passing the bare string `extractor` is therefore invalid.
+
+In my case, that malformed argument caused a runaway chain of `claude` and `node` processes, more than 30 levels deep. Those processes eventually started writing concurrently to `state/sources.json` and `knowledge/log.md`.
+
+The issue was caught by looking at the process tree rather than by the automated tests.
+
+The fix was to use the singular `--agent extractor` flag.
+
+I also tested the spawned session with `--agent extractor` and asked it to list its tools. This confirmed that Claude Code actually limits the spawned agent to the tools declared in its `.md` file.
+
+That makes the claim that four of the five subagents have no write tool an actual enforced property of the runner rather than just a comment in a frontmatter file.
+
+### 3. A one-shot `-p` session can ask a question instead of doing the work
+
+A headless one-shot Claude session can sometimes decide that it needs clarification instead of executing the task.
+
+That becomes especially problematic here because the output of one stage becomes the input to the next stage.
+
+If Discover does not produce the expected answer, Extract has bad input. That then affects Validate and Merge.
+
+I changed the prompts to explicitly say that there is no human available to answer questions and that the agent should perform the task directly. This reduced the problem, but did not completely eliminate it.
+
+On one run, every stage still asked a question. On another, only the Publisher stopped and recognized that its input was unusable. It then read the actual cached source itself and completed the job.
+
+So this is not completely solved.
+
+The important safety mechanism is underneath the agents.
+
+`pipeline.js` compares the actual concept files before and after the stage sequence. It does not simply trust the status reported by the agents.
+
+So if a session responds with a menu instead of actually doing the work, the pipeline reports:
+
+`0 documents changed`
+
+instead of falsely reporting success.
+
+This means a confused Claude session degrades into a safe no-op rather than corrupting the knowledge base or marking a source as published without actually processing it.
+
+The honest status is therefore:
+
+**The orchestration and fail-safe behavior are solid, but the reliability of an individual headless Claude call is not completely solved yet.**
+
+The `state/stage-transcripts/` files generated during a run are useful here because they make these failures visible instead of hiding them behind a successful exit code.
+
+### 4. The Windows `import.meta.url` check was broken
+
+The original check was:
+
+`file://${process.argv[1]}`
+
+That does not work correctly with Windows paths such as `C:\...`.
+
+Because of that, running:
+
+`node scripts/validate-okf.js --bundle`
+
+could silently validate zero files and still exit with code 0.
+
+The existing tests did not catch this because they imported `validateOkfDocument` directly as a function. None of them actually spawned the CLI the way a reviewer would.
+
+The fix was to use `pathToFileURL`.
+
+I also added a test that launches the CLI itself, so this particular regression should now be caught.
+
+### 5. The Publisher's `Write` permission was too broad
+
+The Publisher was allowed to write files outside the directory it actually needed.
+
+That meant it could potentially modify:
+
+* `state/run-log.json`
+* `knowledge/log.md`
+
+The reasoning was understandable: those files needed to be updated. But the Publisher should not be responsible for updating them.
+
+The intended workflow is for `pipeline.js publish` to close the loop.
+
+The problem became more obvious when the orchestrator itself spawned the Publisher. From inside a single `-p` session, the Publisher had no way to know that the orchestrator would handle those files later.
+
+The fix was to add deny rules for:
+
+`Edit(./state/**)`
+
+and
+
+`Edit(./knowledge/{index,log}.md)`
+
+in `.claude/settings.json`.
+
+Claude Code treats the `Edit(path)` restriction as applying to both Edit and Write for that path. I verified this by testing the exact write operation that had previously been possible.
+
+## 8. What I learned from actually running the system
+
+None of the issues above were obvious just from reading the code or prompts.
+
+They appeared when the system was actually executed.
+
+That was probably the biggest lesson from the project: **a clean exit code is not the same thing as successful work.**
+
+The same lesson came up earlier with the hand-written stages, and it showed up again at the orchestration level.
+
+The system needs to verify what actually changed instead of trusting what an agent says it changed.
+
+## 9. How I used Claude Code
+
+I split the implementation into roughly the same stages as the problem itself:
+
+1. Architecture
+2. Deterministic scripts
+3. Subagent and skill prompts
+4. Hooks
+5. End-to-end testing
+
+I checked each part before moving on to the next one.
+
+In practice, the checking was more important than the generation.
+
+For example, the `scout` subagent initially had a malformed frontmatter ending. It used a row of dashes instead of the correct `---`, so its YAML could not be parsed and the agent was not loaded correctly.
+
+The symptom was that Discover never actually ran.
+
+The problem only became obvious when I parsed all five agent files with `gray-matter` in a loop.
+
+I found another problem with the run log. It looked like real pipeline output, but it was actually just manually written prose. I found this by searching for calls to `appendRunLog` and discovering that there was only the function definition and no actual call.
+
+There were also two files in `knowledge/concepts/` that were really test stubs. One of them contained a fact literally saying `Test fact`.
+
+They passed validation because the validator accepted any string as a source label.
+
+These examples all point to the same lesson:
+
+**The important failures were usually not inside the code itself. They were in the gap between what the documentation claimed the system did and what the actual files and scripts proved it did.**
+
+That is why the final checks focused on the artifacts themselves rather than trusting the documentation.
+
+## 10. Final provenance hardening
+
+The manual close-out path is intentionally more restricted than the automated path.
+
+`pipeline.js publish` now accepts exactly one source URL and an explicit `--documents=` list.
+
+It also rejects missing document names and path traversal attempts.
+
+This prevents someone running a manual close-out from accidentally marking every concept in the knowledge base as having been contributed by a single source.
+
+There is also a reviewer-facing `verify:live` command.
+
+It fails closed unless the checked-in run log contains a genuine `runner=claude` Discover run with Scout candidates and processed sources.
+
+In other words, it does not manufacture evidence just to make the verification pass.
+
+## 11. Final hardening
+
+The orchestrator now treats Discover as a proper first-class pipeline command.
+
+Scout output is parsed deterministically, and only URLs that match the required typed shortlist format are accepted for ingestion.
+
+A process-level pipeline mutex prevents two full mutating runs from modifying concept files at the same time.
+
+The state store also keeps its existing JSON read-modify-write lock.
+
+Finally, each source records its own concept snapshot before and after processing. This means `contributed_documents` now contains the documents actually changed by that particular source rather than simply listing everything changed during the overall pipeline run.
+
+That makes the provenance much more accurate and gives the system a clearer answer to a basic question:
+
+**Which source actually caused this concept to change?**

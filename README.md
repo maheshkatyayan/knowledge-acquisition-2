@@ -28,7 +28,7 @@ company or a product.
 ## Setup
 
 ```bash
-git clone <this-repo> && cd amazon-ads-kb
+git clone https://github.com/maheshkatyayan/knowledge-acquisition-2
 npm install
 npm test          # run the current test suite, no network required
 # The current v5 source tree contains 50 deterministic tests.

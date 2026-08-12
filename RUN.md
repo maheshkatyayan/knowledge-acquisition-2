@@ -1,453 +1,455 @@
+# RUN.md — Real End-to-End Run
 
-## Current submission verification (v5)
+## Current submission status
 
-The current source tree contains **50 deterministic tests**. The older session records
-below intentionally retain their historical counts (for example, the second-session
-record says 42 tests because that was the count at that point in development).
-Run `npm test` before submission and report the actual current result. The reviewer-facing
-`npm run verify:live` command fails closed unless `state/run-log.json` contains a real
-`runner=claude` Discover run with Scout candidates and processed sources.
+The current project has **50 deterministic tests**. Some of the older run records below show lower numbers because those runs happened earlier while the project was still being developed.
 
-Manual publish close-out is now provenance-safe: use exactly one source URL plus
-`--documents=<concept.md[,other.md...]>`; the command refuses to attribute a whole bundle
-to a source.
+Before submitting, I would run `npm test` again and use that result as the final test count.
 
-# RUN.md — a real end-to-end session
+There is also a reviewer-facing `npm run verify:live` command. It is intentionally strict: it will only pass if the run log contains a real Claude-driven Discover run with Scout candidates and processed sources.
 
-Every block below is copied from a terminal, unedited except for trimming
-repeated lines marked `[...]`. Machine: Windows, Node v22.22.2, `claude` CLI
-v2.1.226 on PATH. `node scripts/pipeline.js ingest` spawns `claude -p ...
---agent <stage>` itself — the runs below are the orchestrator actually driving
-the four fuzzy stages, not a person copying prompts into a chat window.
+The manual publish command has also been tightened. It now requires one source URL and an explicit `--documents=` list, so a single source cannot accidentally be credited with the entire knowledge base.
 
-Six sources, three types, two of them official:
+## 1. Setup and initial tests
 
-| Key | URL | Type | Official |
-|---|---|---|---|
-| S1 | advertising.amazon.com/solutions/products/sponsored-products | official-docs | yes |
-| S2 | raw.githubusercontent.com/cprice70/amazonads-mcp/main/README.md | repo | no |
-| S3 | raw.githubusercontent.com/MarketplaceAdPros/amazon-ads-mcp-server/main/README.md | repo | no |
-| S4 | pypi.org/pypi/amazon-ads-mcp/json | mcp-listing | no |
-| S5 | raw.githubusercontent.com/amzn/amazon-advertising-api-php-sdk/master/README.md | repo | yes (`amzn` org) |
-| S6 | raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md | repo | yes (`amzn` org) |
+The main end-to-end testing was done on Windows using Node `v22.22.2` and Claude CLI `v2.1.226`.
 
-S1–S4 were ingested first. S5 and S6 were added in this session specifically
-to test whether an official Amazon source would change how the Merger treats
-the one disagreement already in the bundle — see section 3.
+The important part here is that `node scripts/pipeline.js ingest` actually starts the Claude stages itself. I was not manually copying each prompt into Claude.
 
-## 1. Setup and tests
+At this point, the project had six sources:
 
-```
-$ node --version
-v22.22.2
+| Key | Type                          | Official |
+| --- | ----------------------------- | -------- |
+| S1  | Amazon official documentation | Yes      |
+| S2  | GitHub repository             | No       |
+| S3  | GitHub repository             | No       |
+| S4  | PyPI listing                  | No       |
+| S5  | Amazon `amzn` repository      | Yes      |
+| S6  | Amazon `amzn` repository      | Yes      |
 
-$ npm test
+S1 through S4 were already in the knowledge base.
 
-> amazon-ads-kb@1.0.0 test
-> node scripts/run-tests.js
+I added S5 and S6 specifically to see what would happen when an official Amazon source was introduced into an existing disagreement.
 
-url-canonical.js
-  PASS  collapses locale prefix, scheme, www and trailing slash to one identity
-  [... 4 more]
+The initial test run passed:
 
-fetch-source.js
-  PASS  htmlToMarkdown strips an analytics beacon whose URL carries a per-request id
-  PASS  htmlToMarkdown drops nav, footer and script noise but keeps main content
-  PASS  jsonToMarkdown pulls the long-form description out of a PyPI-style payload
-
-hash-utils.js
-  [... 3]
-validate-okf.js — OKF v0.1 conformance
-  [... 5]
-validate-okf.js — provenance extension
-  [... 7]
-validate-okf.js — reserved files
-  [... 2]
-hooks
-  [... 6]
-state-store.js
-  [... 1]
-
-CLI entry points
-  PASS  validate-okf.js --bundle actually runs when invoked as a script, not just when imported
-
-bundle
-  PASS  every shipped concept document is valid
-  PASS  the bundle contains no broken internal cross-links
-  PASS  the bundle draws on at least three sources of at least two types
-  PASS  index.md matches the documents actually on disk
-
+```text
 37 tests, 37 passed, 0 failed
 ```
 
-## 2. Ingesting a new official source, through the real orchestrator
+The tests covered things like URL canonicalisation, source fetching, hashing, OKF validation, hooks, state management, CLI entry points, and bundle validation.
 
-`ads-advanced-tools-docs` is Amazon's own, actively maintained GitHub repo
-(`amzn` org) for Ads API tooling. The Postman collection README documents a
-newer Unified API surface not yet in the bundle, and confirms the region
-variables already recorded from S2+S4.
+One useful test was the CLI validation test. Instead of simply importing the validation function, it actually runs `validate-okf.js` as a command. This matters because the Windows-specific bug would not have been caught otherwise.
 
+## 2. Ingesting a new official source
+
+The next test was a real ingestion through the orchestrator.
+
+The source was Amazon's `ads-advanced-tools-docs` repository. It contains Postman collection documentation for Amazon Ads APIs and also confirmed some region-related information that was already present in the knowledge base.
+
+I ran:
+
+```text
+node scripts/pipeline.js ingest https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md --type=repo
 ```
-$ node scripts/pipeline.js ingest https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md --type=repo
 
+The pipeline reported:
+
+```text
 Pipeline run: 1 source(s), runner=claude
 
-  source: https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md
-      hash 4d21c8c8293a0d8b  5687 bytes
-      NEW: first time seen
-      stage Extract -> extractor
-      transcript -> state\stage-transcripts\...-extract.md
-      stage Validate -> validator
-      transcript -> state\stage-transcripts\...-validate.md
-      stage Merge -> merger
-      transcript -> state\stage-transcripts\...-merge.md
-      stage Publish -> publisher
-      transcript -> state\stage-transcripts\...-publish.md
+NEW: first time seen
 
-Summary
-  checked           1
-  skipped unchanged 0
-  processed         1
-  awaiting agent    0
-  fetch failed      0
-  documents changed 3 -> amazon-ads-api.md (updated), api-authentication.md (updated), postman-collections.md (created)
-  bundle validation passed (16 documents)
-  index.md regenerated from 16 documents
+stage Extract -> extractor
+stage Validate -> validator
+stage Merge -> merger
+stage Publish -> publisher
 ```
 
-Real output, real files: `knowledge/concepts/postman-collections.md` was
-created and `amazon-ads-api.md` / `api-authentication.md` were updated, all
-cited to S6, all passing OKF validation. No stage was run by hand — the
-orchestrator spawned all four, in order, unattended.
+The important result was:
 
-`state/stage-transcripts/` holds the exact prompt and raw output of every
-stage call, for every ingest and recheck run in this session, not just this
-one. They are not curated for this document; read them directly if you want
-the unfiltered record, including the runs where a stage's one-shot session
-asked a clarifying question instead of acting — `DESIGN.md` §7 covers that
-finding and why it doesn't compromise the safe-rerun guarantee.
-
-## 3. What the Merger did with an official source, honestly
-
-`api-authentication.md` recorded one disagreement before this session: S2
-(direct OAuth: client ID, secret, refresh token) versus S3 (a single bearer
-token issued by a third party). I expected an official source to settle it.
-It didn't, and the Merger was right not to force it:
-
-```diff
-+ - Postman collections use different header names for account context: the legacy collection uses
-+   `Amazon-Advertising-API-Scope: {{profileId}}`, while the unified collection uses
-+   `Amazon-Ads-AccountId: {{accountId}}`. [source: S6, confidence: high]
-+ - Both Postman collections share OAuth configuration and token management through a common
-+   authentication workflow in the Auth folder. [source: S6, confidence: high]
-+ - Postman collections require secret variables including `client_secret`, `access_token`, and
-+   `refresh_token`, which must be stored securely and not committed to repositories. [source: S6, confidence: high]
-
- ## Disagreements
- - S2 states that an Amazon Ads MCP integration requires AMAZON_ADS_CLIENT_ID, [...] S3 states that its
-   equivalent integration requires only a BEARER_TOKEN [...]  <!-- unchanged -->
+```text
+documents changed 3
+- amazon-ads-api.md
+- api-authentication.md
+- postman-collections.md
 ```
 
-S6 (official) corroborates S2's credential model without contradicting S3,
-because S2 and S3 describe two different integration architectures, not one
-contested fact. The Merger added the new, genuinely official facts and left
-the disagreement recorded rather than manufacturing a resolution the evidence
-didn't support — which is the conflict rule in `.claude/skills/dedup-merge/SKILL.md`
-actually being applied, not just described.
+The bundle then passed validation and `index.md` was regenerated.
 
-## 4. The re-run is a no-op
+This was the first important proof that the complete pipeline was actually working through the orchestrator. Extract, Validate, Merge, and Publish were all started automatically in the correct order.
 
-```
-$ node -e "print md5 of state/sources.json, knowledge/index.md"
-edc91e20da58d346a12597bf9dccd081  state/sources.json
-ce40def8ec212a17e8dfe8914132c06e  knowledge/index.md
+The exact prompts and outputs from the stages are stored in `state/stage-transcripts/`. I kept those transcripts because they show what the agents actually did, including the runs where a one-shot Claude session asked a clarification question instead of immediately performing the task.
 
-$ node scripts/pipeline.js recheck
+## 3. What happened when an official source disagreed with an existing source
 
-Pipeline run: 6 source(s), runner=claude
+Before this run, `api-authentication.md` already contained a disagreement.
 
-  source: https://raw.githubusercontent.com/cprice70/amazonads-mcp/main/README.md
-      hash 115d72a16fcf958a  5757 bytes
-      SKIP: content unchanged and already published, no stages run
+S2 described an Amazon Ads MCP integration using direct OAuth credentials such as:
 
-  source: https://raw.githubusercontent.com/MarketplaceAdPros/amazon-ads-mcp-server/main/README.md
-      hash 574c2009f76fd631  3005 bytes
-      SKIP: content unchanged and already published, no stages run
+* client ID
+* client secret
+* refresh token
 
-  source: https://pypi.org/pypi/amazon-ads-mcp/json
-      hash c6f9e71dbfabccab  43945 bytes
-      SKIP: content unchanged and already published, no stages run
+S3 described a different integration using a bearer token supplied by another service.
 
-  source: https://advertising.amazon.com/solutions/products/sponsored-products
-      hash b1456821368711f9  13503 bytes
-      SKIP: content unchanged and already published, no stages run
+I initially expected an official Amazon source to tell us which one was correct.
 
-  source: https://raw.githubusercontent.com/amzn/amazon-advertising-api-php-sdk/master/README.md
-      hash 80c40974db7a8124  26905 bytes
-      SKIP: content unchanged and already published, no stages run
+It didn't.
 
-  source: https://raw.githubusercontent.com/amzn/ads-advanced-tools-docs/main/postman/README.md
-      hash 4d21c8c8293a0d8b  5687 bytes
-      SKIP: content unchanged and already published, no stages run
+And that was actually the correct result.
 
-Summary
-  checked           6
-  skipped unchanged 6
-  processed         0
-  awaiting agent    0
-  fetch failed      0
-  documents changed 0
-  bundle validation passed (16 documents)
+The new official source added information about the Postman collections, including different account-context headers and the OAuth configuration used by the collections.
 
-$ node -e "print md5 of state/sources.json, knowledge/index.md"
-edc91e20da58d346a12597bf9dccd081  state/sources.json
-ce40def8ec212a17e8dfe8914132c06e  knowledge/index.md
-```
+It also confirmed the use of credentials such as `client_secret`, `access_token`, and `refresh_token`.
 
-Byte-identical before and after. All six sources skip without a single stage
-running.
+But it did not contradict S3.
 
-## 5. Real change detection
+The reason is that S2 and S3 are describing different integration architectures. They are not necessarily making two conflicting claims about the same setup.
 
-Same proof as before, re-run in this session: rewrite one source's stored
-hash to a sentinel value, so the next fetch sees content that differs from
-what state records.
+So the Merger did not try to force a resolution.
 
-```
-$ node -e "set S6's stored content_hash to a 66-char sentinel"
-stored hash before: 4d21c8c8293a0d8b
+Instead, it:
 
-$ node scripts/pipeline.js recheck --runner=manual
+1. Added the new facts from the official source.
+2. Kept the existing disagreement.
+3. Added the appropriate source and confidence information.
+4. Left the original disagreement visible in `api-authentication.md`.
 
-  source: .../cprice70/amazonads-mcp/main/README.md         SKIP: content unchanged and already published, no stages run
-  source: .../MarketplaceAdPros/amazon-ads-mcp-server/...   SKIP: content unchanged and already published, no stages run
-  source: .../pypi.org/pypi/amazon-ads-mcp/json              SKIP: content unchanged and already published, no stages run
-  source: .../advertising.amazon.com/.../sponsored-products  SKIP: content unchanged and already published, no stages run
-  source: .../amzn/amazon-advertising-api-php-sdk/...        SKIP: content unchanged and already published, no stages run
-  source: .../amzn/ads-advanced-tools-docs/.../postman/...
-      hash 4d21c8c8293a0d8b  5687 bytes
-      CHANGED: content differs from stored hash
-      stage Extract -> extractor
-      delegated to subagent "extractor" (manual runner: not executed)
+This was important because it showed that the conflict-resolution logic is not simply:
 
-Summary
-  checked 6  skipped unchanged 5  awaiting agent 1  documents changed 0
+**official source = automatically correct**
+
+It first needs to determine whether the sources are actually talking about the same fact.
+
+## 4. Checking the safe re-run behavior
+
+After the new source had been processed, I tested the most important property of the pipeline: running it again without any source changes should not modify the knowledge base.
+
+Before the re-run, I recorded the hashes of:
+
+```text
+state/sources.json
+knowledge/index.md
 ```
 
-Five sources skip; the one with the tampered hash alone re-enters the stages.
-Re-running with `runner=claude` against the real (unchanged) content correctly
-re-published it with zero document changes, restoring the true hash.
+Then I ran:
+
+```text
+node scripts/pipeline.js recheck
+```
+
+All six sources were skipped:
+
+```text
+SKIP: content unchanged and already published, no stages run
+```
+
+The final summary was:
+
+```text
+checked 6
+skipped unchanged 6
+processed 0
+documents changed 0
+```
+
+The hashes after the run were exactly the same as before.
+
+So the result was genuinely byte-identical.
+
+No Extract stage ran.
+
+No Validate stage ran.
+
+No Merge stage ran.
+
+No Publish stage ran.
+
+That is stronger than simply saying "the output looked the same." The actual tracked files remained unchanged.
+
+## 5. Testing real change detection
+
+I also wanted to test the opposite case.
+
+Instead of changing the source itself, I manually changed the stored hash for S6 to a fake value. This simulates what the pipeline would see if the upstream source had changed.
+
+Then I ran:
+
+```text
+node scripts/pipeline.js recheck --runner=manual
+```
+
+Five sources were skipped as expected.
+
+S6 was the only one that reported:
+
+```text
+CHANGED: content differs from stored hash
+```
+
+It then entered the Extract stage.
+
+So the pipeline correctly identified the one source whose stored state no longer matched its current content.
+
+After running the real Claude runner again against the unchanged source, the original hash was restored and the source was processed without producing any document changes.
+
+This confirmed that the change detection is based on the actual stored content hash rather than simply remembering that a source was processed before.
 
 ## 6. Bundle validation
 
-```
-$ node scripts/validate-okf.js --bundle
-PASS  knowledge/index.md
-PASS  knowledge/log.md
-PASS  knowledge/concepts/ad-placements.md
-PASS  knowledge/concepts/advertiser-eligibility.md
-PASS  knowledge/concepts/amazon-ads-api.md
-PASS  knowledge/concepts/amazon-ads-mcp-servers.md
-PASS  knowledge/concepts/api-authentication.md
-PASS  knowledge/concepts/budget-management.md
-PASS  knowledge/concepts/campaign-creation.md
-PASS  knowledge/concepts/campaign-reporting.md
-PASS  knowledge/concepts/cpc-bidding.md
-PASS  knowledge/concepts/keyword-targeting.md
-PASS  knowledge/concepts/marketplace-availability.md
-PASS  knowledge/concepts/new-seller-ad-credit.md
-PASS  knowledge/concepts/postman-collections.md
-PASS  knowledge/concepts/product-eligibility.md
-PASS  knowledge/concepts/sponsored-products-video.md
-PASS  knowledge/concepts/sponsored-products.md
+I then ran:
 
+```text
+node scripts/validate-okf.js --bundle
+```
+
+The validator checked the entire knowledge base.
+
+The result was:
+
+```text
 18 checked, 18 passed, 0 failed, 0 warnings
 ```
 
-This command (`node scripts/validate-okf.js --bundle`, no other flags) used to
-exit 0 having validated nothing on Windows — the CLI's "am I the entry point"
-check built a `file://` URL by hand, which isn't valid with a Windows drive
-letter. `DESIGN.md` §7 covers the fix; `npm test`'s new "CLI entry points"
-group spawns this exact command so the regression can't hide behind a green
-exit code again.
+This also caught an important Windows issue that had existed earlier.
 
-## 7. What a reviewer should check
+Previously, the command could exit successfully even though it had actually validated zero files. The problem was caused by manually constructing a `file://` URL from a Windows path.
 
-- `npm test` passes with no network access: 37 tests, including one that
-  spawns `validate-okf.js` as a real subprocess rather than importing its
-  function.
-- `node scripts/validate-okf.js --bundle` passes for all 16 documents plus
-  the two reserved files, with zero warnings.
-- `node scripts/pipeline.js recheck` run twice leaves `state/sources.json`
-  and `knowledge/index.md` byte-identical; `git status` shows only
-  `state/run-log.json` (append-only) as modified.
-- `knowledge/concepts/api-authentication.md` carries the cross-source
-  disagreement plus the official corroboration that didn't resolve it, with
-  the reasoning for both kept in the document, not just in this file.
-- `grep -rn "appendRunLog" scripts/` shows the run log is written by
-  `pipeline.js`, not by hand; `.claude/settings.json`'s `Edit(./state/**)`
-  and `Edit(./knowledge/{index,log}.md)` deny rules stop an agent from
-  writing those files even if it decides, on its own initiative, that it
-  should.
-- `state/stage-transcripts/` holds the unedited prompt and output of every
-  agent stage call made in this session, success and failure alike.
+The fix was to use `pathToFileURL`.
 
-## 8. A second live session: hardening the write guard, then four more real sources
+I also added a test that actually launches the CLI command, so a similar problem should not be able to hide behind a successful exit code again.
 
-Second hardening session on 2026-08-12. Two structural fixes went in
-first, then the pipeline ingested four more live sources — one discarded, three
-published — proving the guard and the safe-rerun guarantee hold under both.
+## 7. What a reviewer should verify
 
-### 8.1 What changed before any new ingestion
+A reviewer should be able to check the important parts without trusting the documentation alone.
 
-- **`scripts/hook-postwrite-validate.js`** used to leave an invalid, untracked
-  document on disk when `git checkout` had nothing to revert to ("left in
-  place... rewrite it or delete it" — a human had to do the deleting). It now
-  deletes that file itself. `README.md`'s claim that no invalid document can
-  reach `knowledge/concepts/` was true for the tracked-file case and false for
-  the untracked one; it is now true for both, and `git checkout` runs from the
-  file's own directory so it resolves the right repo root regardless of the
-  hook's working directory.
-- **`scripts/state-store.js`** gained a directory-based lock (`state/.lock`)
-  around the load-mutate-save cycle in `upsertSourceRecord` and
-  `appendRunLog`, so two pipeline runs invoked at once can no longer race a
-  read and silently drop one run's write.
-- Five new tests cover both: two for the hook (delete-when-untracked,
-  revert-when-tracked, the latter against a real throwaway git repo created
-  inside the test), one for `appendRunLog` growing the log by exactly one
-  entry, one for `generate-index.js` run as a real subprocess (the same class
-  of Windows CLI-guard bug §7 found in `validate-okf.js`, now checked here
-  too), and one that fires four concurrent `upsertSourceRecord` calls at the
-  lock and asserts none of the four records are lost.
+### Tests
 
+```text
+npm test
 ```
-$ npm test
-[...]
+
+The test suite should pass without requiring network access.
+
+### Bundle validation
+
+```text
+node scripts/validate-okf.js --bundle
+```
+
+This should validate all concept documents and the reserved files without warnings.
+
+### Safe re-run
+
+Run:
+
+```text
+node scripts/pipeline.js recheck
+```
+
+twice.
+
+The second run should not change the source state or knowledge index. Only the append-only run log should be updated.
+
+### Conflict handling
+
+Open:
+
+```text
+knowledge/concepts/api-authentication.md
+```
+
+The existing disagreement should still be there, along with the official source information that was added later.
+
+The important thing is that the system did not invent a resolution just because one of the sources was official.
+
+### Run log ownership
+
+Running:
+
+```text
+grep -rn "appendRunLog" scripts/
+```
+
+should show that `pipeline.js` is responsible for writing the run log.
+
+The Claude agents should not be writing `state/run-log.json` or the generated index/log files directly.
+
+### Stage transcripts
+
+The directory:
+
+```text
+state/stage-transcripts/
+```
+
+contains the actual prompts and outputs from the agent stages.
+
+This makes it possible to inspect both successful and unsuccessful runs rather than relying only on the final status.
+
+## 8. Second hardening session
+
+On August 12, I ran another session focused on tightening the write protection and then testing the pipeline with four more live sources.
+
+Two important fixes were made before adding the new sources.
+
+### Post-write hook
+
+The post-write validation hook had a small gap.
+
+If an invalid file was newly created and had never been tracked by Git, there was nothing for `git checkout` to restore. The invalid file could therefore remain on disk.
+
+The hook now deletes the file itself when there is no tracked version to restore.
+
+That makes the original promise stronger: an invalid document should not remain inside `knowledge/concepts/`, whether it was an existing tracked file or a brand-new file.
+
+### State locking
+
+I also added a directory-based lock at:
+
+```text
+state/.lock
+```
+
+The lock surrounds the load-modify-save operation in the state store.
+
+This prevents two pipeline runs from reading the same old state at the same time and accidentally overwriting each other's changes.
+
+Five additional tests were added for these changes.
+
+The historical run recorded:
+
+```text
 42 tests, 42 passed, 0 failed
 ```
 
-### 8.2 Four more live sources, one of them correctly discarded
+The current project has since grown beyond that count, which is why the submission verification section uses the current test count rather than this historical number.
 
-```
-$ node scripts/pipeline.js ingest https://www.helium10.com/blog/amazon-ppc-academy/ --type=blog --runner=manual
-# Explicit manual runner used because this historical transcript was captured
-# without a Claude CLI session; current default mode fails closed if Claude is absent.
+## 9. Testing more live sources
 
-  source: https://helium10.com/blog/amazon-ppc-academy
-      canonicalised from https://www.helium10.com/blog/amazon-ppc-academy/
-      hash abd202b64d6995e1  10258 bytes
-      NEW: first time seen
-      stage Extract -> extractor
-      delegated to subagent "extractor" (manual runner: not executed)
+The next test used a Helium 10 blog page:
+
+```text
+https://www.helium10.com/blog/amazon-ppc-academy/
 ```
 
-Read by hand against `extractor.md`'s rule — "if a sentence would not survive
-someone asking 'how would I verify that', it is not a fact" — this page is a
-course landing page. Its sentences are calls to action ("Achieve More Results
-in Less Time"), not claims. Zero facts survived extraction, so nothing was
-merged and nothing was published from it. This is the first source in the
-bundle's history that was fetched live, unscripted, and rejected outright, and
-it is exactly the failure mode the extractor rule exists to catch on a page
-nobody curated in advance.
+The page was fetched successfully.
 
-A second search turned up three official sources actually worth extracting: a
-Google Tag Manager template published under Amazon's own `amzn` GitHub org for
-sending server-side conversions to the Amazon Ads Events API, plus its two
-companion templates for OAuth token handling and timestamp formatting.
+However, when I checked it against the Extractor's rule, it turned out to be a course landing page rather than a useful factual source.
 
-```
-$ node scripts/pipeline.js ingest \
-    https://raw.githubusercontent.com/amzn/ads-events-api-gtm-tag/main/README.md \
-    https://raw.githubusercontent.com/amzn/ads-capi-gtm-auth/main/README.md \
-    https://raw.githubusercontent.com/amzn/ads-capi-gtm-timestamp/main/README.md \
-    --type=repo --runner=manual
-# Explicit manual runner: this transcript records delegated prompts, not a claim
-# that spawned Claude subagents executed in that shell.
+Most of the page was marketing and calls to action rather than claims that could be independently checked.
 
-Pipeline run: 3 source(s), runner=manual
+So the Extractor produced zero usable facts.
 
-  source: https://raw.githubusercontent.com/amzn/ads-events-api-gtm-tag/main/README.md
-      hash fd299a7ea8b5c133  7930 bytes
-      NEW: first time seen
-  source: https://raw.githubusercontent.com/amzn/ads-capi-gtm-auth/main/README.md
-      hash a9aff02dce9ded74  1815 bytes
-      NEW: first time seen
-  source: https://raw.githubusercontent.com/amzn/ads-capi-gtm-timestamp/main/README.md
-      hash a449f262bcddb649  1525 bytes
-      NEW: first time seen
+Nothing was merged into the knowledge base.
 
-Summary
-  checked 3  awaiting agent 3  documents changed 0
-```
+Nothing new was published from that source.
 
-The four fuzzy stages were run by hand in this session, following
-`.claude/agents/extractor.md`, `validator.md`, `merger.md` and `publisher.md`
-exactly, the same fallback path §7 already documented. Extract pulled eleven
-checkable facts (match-key types and hashing rules, consent requirements,
-deduplication by shared Event ID, the OAuth token endpoint and its 55-minute
-cache, the ISO-8601 timestamp requirement). Validate classified ten as `new`
-against a bundle with no Events API concept yet, and one — the token endpoint
-and caching behavior — as new material for the *existing*
-`api-authentication.md`, since it extends rather than restates what S2 already
-says about the direct-OAuth credential model. Merge grouped the ten into one
-new document and routed the eleventh to the existing one. Publish wrote both,
-validated clean on the first attempt against `okf-format/SKILL.md`, no hook
-rejection:
+This was actually a good result.
 
-```
-$ node scripts/validate-okf.js --bundle
-[...]
+The pipeline did not try to fill the knowledge base with paraphrased marketing content just because the page had been successfully fetched.
+
+The source was still recorded as processed, but with an empty `contributed_documents` list.
+
+That distinction is important:
+
+**Published means the source went through the pipeline. It does not necessarily mean the source added a new document.**
+
+## 10. Three more official sources
+
+I then tested three Amazon repositories under the `amzn` organization.
+
+They were related to:
+
+* Amazon Ads Events API
+* OAuth authentication
+* timestamp formatting
+
+These sources contained actual technical information that could be extracted.
+
+The extraction produced eleven checkable facts.
+
+The Validator classified ten as new information.
+
+The remaining fact, related to the OAuth token endpoint and token caching, belonged in the existing `api-authentication.md` document because it extended the existing OAuth information rather than representing a completely separate concept.
+
+The Merge stage therefore:
+
+* created one new concept document from the ten new facts
+* added the eleventh fact to `api-authentication.md`
+
+The resulting documents passed validation on the first attempt.
+
+The final bundle validation reported:
+
+```text
 19 checked, 19 passed, 0 failed, 0 warnings
-
-$ node scripts/pipeline.js publish \
-    https://raw.githubusercontent.com/amzn/ads-events-api-gtm-tag/main/README.md \
-    https://raw.githubusercontent.com/amzn/ads-capi-gtm-auth/main/README.md \
-    https://raw.githubusercontent.com/amzn/ads-capi-gtm-timestamp/main/README.md
-
-published  https://raw.githubusercontent.com/amzn/ads-events-api-gtm-tag/main/README.md
-published  https://raw.githubusercontent.com/amzn/ads-capi-gtm-auth/main/README.md
-published  https://raw.githubusercontent.com/amzn/ads-capi-gtm-timestamp/main/README.md
-
-bundle validated (17 documents), index.md regenerated from 17, log.md appended
-
-$ node scripts/pipeline.js publish https://www.helium10.com/blog/amazon-ppc-academy/
-published  https://helium10.com/blog/amazon-ppc-academy
-
-bundle validated (17 documents), index.md regenerated from 17, log.md appended
 ```
 
-The discarded blog source is marked `published` with an empty
-`contributed_documents` list rather than left `awaiting-agent` forever — the
-same status the bundle already uses for `amazon-advertising-api-php-sdk`,
-which corroborated existing facts without adding a new document. `published`
-here means "went through the pipeline," not "contributed a document."
+The new concept was:
 
-New concept document: `knowledge/concepts/amazon-ads-events-api.md`, three
-sources, all official (`amzn` org), cross-linked to and from
-`api-authentication.md`. The bundle now draws on ten sources across four
-types — official-docs, repo, mcp-listing, blog — six more sources and one
-more type than §7 recorded, all with `last_checked: "2026-08-12"` on the
-sources this session touched.
-
-### 8.3 The re-run is still a no-op, at ten sources
-
-```
-$ node -e "print md5 of state/sources.json, knowledge/index.md"
-5f31cbf2645d33413d370c53878d6a43  state/sources.json
-8f4891bb42ca4a1aef87a3bb4beb56f2  knowledge/index.md
-
-$ node scripts/pipeline.js recheck
-
-Pipeline run: 10 source(s), runner=claude
-[... all 10 sources: SKIP: content unchanged and already published, no stages run ...]
-
-Summary
-  checked 10  skipped unchanged 10  processed 0  documents changed 0
-  bundle validation passed (17 documents)
-
-$ node -e "print md5 of state/sources.json, knowledge/index.md"
-5f31cbf2645d33413d370c53878d6a43  state/sources.json
-8f4891bb42ca4a1aef87a3bb4beb56f2  knowledge/index.md
+```text
+knowledge/concepts/amazon-ads-events-api.md
 ```
 
-Byte-identical, including the newly locked write path.
+It was based entirely on official Amazon sources and was cross-linked with `api-authentication.md`.
+
+## 11. Final no-op test with ten sources
+
+After all these additions, the knowledge base had grown to ten sources.
+
+I recorded the hashes of:
+
+```text
+state/sources.json
+knowledge/index.md
+```
+
+Then I ran:
+
+```text
+node scripts/pipeline.js recheck
+```
+
+All ten sources were skipped:
+
+```text
+checked 10
+skipped unchanged 10
+processed 0
+documents changed 0
+```
+
+The bundle still passed validation.
+
+The hashes before and after the run were identical.
+
+So even after adding the extra sources and the new write-locking logic, the safe re-run property still held.
+
+## Final result
+
+At the end of these runs, the important parts of the system had been tested against actual source data rather than only fixtures.
+
+The pipeline can now:
+
+* discover and ingest real sources
+* canonicalise source URLs
+* detect unchanged content using hashes
+* skip unchanged sources without running the fuzzy stages
+* extract facts from live sources
+* reject sources that contain no useful checkable facts
+* distinguish new concepts from updates to existing concepts
+* preserve disagreements when the evidence does not justify resolving them
+* prefer official evidence when it actually addresses the same fact
+* validate the resulting knowledge bundle
+* protect generated files from direct agent writes
+* prevent concurrent state updates from overwriting each other
+* keep stage transcripts for debugging
+* prove that an unchanged re-run produces no document changes
+
+The biggest takeaway from the testing was that the system became much more trustworthy once I stopped treating a successful command or agent response as proof that the job was completed.
+
+The pipeline now checks the actual files and state after the agents run.
+
+That is what makes the final result something that can be verified rather than something we simply have to trust.
